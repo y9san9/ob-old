@@ -2,10 +2,14 @@ package build
 
 import "core:fmt"
 import "core:os"
+import "core:os/mem"
+import "base:runtime"
 import ob "ob"
 
 main :: proc() {
-    ctx := ob.block(context.allocator) or_else unreachable()
+    allocator := runtime.heap_allocator()
+
+    ctx := ob.block(allocator) or_else unreachable()
 
     if len(os.args) < 2 {
         usage()

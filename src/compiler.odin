@@ -6,6 +6,12 @@ package ob
 import "core:os"
 import "core:slice"
 import "base:runtime"
+import "core:fmt"
+
+Compiler_Collection  :: struct {
+    name: string,
+    path: string,
+}
 
 /*
    Options that are used by the compiler to build/run/check
@@ -13,6 +19,7 @@ import "base:runtime"
 Compiler_Options :: struct {
     vet: bool,
     strict_style: bool,
+    collections: []Compiler_Collection,
 }
 
 Compiler_Build_Options :: struct {
@@ -33,7 +40,7 @@ compiler_build :: proc(
     scratch := scratch_block()
     command := make([dynamic]string, scratch)
     append(&command, ctx.raw.odin_binary, "build", target)
-    append_compiler_build_options(&command, options)
+    append_compiler_build_options(&command, options, scratch)
     exec(ctx, ..command[:])
 }
 
@@ -52,7 +59,7 @@ compiler_run :: proc(
     scratch := scratch_block()
     command := make([dynamic]string, scratch)
     append(&command, ctx.raw.odin_binary, "run", target)
-    append_compiler_build_options(&command, options)
+    append_compiler_build_options(&command, options, scratch)
     exec(ctx, ..command[:])
 }
 
@@ -72,7 +79,7 @@ compiler_check :: proc(
     scratch := scratch_block()
     command := make([dynamic]string, scratch)
     append(&command, ctx.raw.odin_binary, "check", target)
-    append_compiler_options(&command, options)
+    append_compiler_options(&command, options, scratch)
     exec(ctx, ..command[:])
 }
 
@@ -81,6 +88,7 @@ compiler_check :: proc(
 append_compiler_options :: proc(
     command: ^[dynamic]string,
     options: Compiler_Options,
+    allocator: runtime.Allocator,
 ) {
     if options.vet {
         append(command, "-vet")
@@ -88,13 +96,24 @@ append_compiler_options :: proc(
     if options.strict_style {
         append(command, "-strict-style")
     }
+    for collection in options.collections {
+        collection_str := fmt.aprintf(
+            "-collection:%=%",
+            collection.name,
+            collection.path,
+        )
+        append(command, collection_str)
+    }
+    // todo: flatten
+    append(command, "-collection:deps=deps")
 }
 
 append_compiler_build_options :: proc(
     command: ^[dynamic]string,
     options: Compiler_Build_Options,
+    allocator: runtime.Allocator,
 ) {
-    append_compiler_options(command, options)
+    append_compiler_options(command, options, allocator)
     switch options.sanitize {
     case .None:
         break

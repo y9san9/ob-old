@@ -26,6 +26,7 @@ Ctx_Raw :: struct {
     odin_binary: string,
     working_directory: string,
     dot_directory: string,
+    deps_directory: string,
     stdin: ^os.File,
     stdout: ^os.File,
     stderr: ^os.File,
@@ -49,6 +50,8 @@ begin :: proc(
     stdout: ^os.File = os.stdout,
     stderr: ^os.File = os.stderr,
     logger: Maybe(log.Logger) = nil,
+    dot_directory: string = ".ob",
+    deps_directory: string = "deps",
 ) -> (Ctx, os.Error) {
     raw, err1 := new(Ctx_Raw, allocator)
     err2 := os.set_working_directory(working_directory)
@@ -59,18 +62,26 @@ begin :: proc(
     if err3 != nil {
         return {}, err3
     }
-    _ = os.remove_all(".ob")
-    err4 := os.make_directory(".ob")
+    _ = os.remove_all(dot_directory)
+    err4 := os.make_directory(dot_directory)
     if err4 != nil {
         return {}, err4
     }
-    dot_directory, err5 := os.get_absolute_path(".ob", allocator)
+    dot_directory_absolute, err5 := os.get_absolute_path(dot_directory, allocator)
     if err5 != nil {
         return {}, err5
     }
+    deps_directory_absolute, err6 := os.join_path(
+        {working_directory, deps_directory},
+        allocator,
+    )
+    if err6 != nil {
+        return {}, err6
+    }
     raw.odin_binary = odin_binary
     raw.working_directory = working_directory
-    raw.dot_directory = dot_directory
+    raw.dot_directory = dot_directory_absolute
+    raw.deps_directory = deps_directory_absolute
     raw.stdin = stdin
     raw.stdout = stdout
     raw.stderr = stderr

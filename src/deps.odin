@@ -34,8 +34,32 @@ package ob
 
 import "base:runtime"
 import "core:os"
+import "core:strings"
 
-deps_clone :: proc(ctx: Ctx) {
-    exec(ctx, "git")
+deps_clone :: proc(
+    ctx: Ctx,
+    url: string,
+    destination: string = "",
+    // todo:
+    // tag: string = "",
+    // reinstall: bool = false,
+) -> os.Error {
+    scratch := scratch_begin()
+    destination_or_default: string
+    if len(destination) > 0 {
+        destination_or_default = destination
+    } else {
+        parts := strings.split(url, sep = "/", allocator = scratch)
+        destination_or_default = parts[len(parts) - 1]
+    }
+    absolute_destination := os.join_path(
+        {ctx.raw.deps_directory, destination_or_default},
+        scratch,
+    ) or_return
+    _ = exec(
+        ctx, "git", "clone", url, absolute_destination, "--depth=1"
+    ) or_return
+    dot_git := os.join_path({absolute_destination, ".git"}, scratch) or_return
+    os.remove_all(dot_git) or_return
+    return nil
 }
-
