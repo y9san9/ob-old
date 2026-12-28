@@ -6,6 +6,7 @@ package ob
 import "base:runtime"
 import "core:os"
 import "core:log"
+import "core:fmt"
 
 /*
    Odin Build has a bunch of defaults and this Ctx is the way to set up them in
@@ -23,10 +24,6 @@ Ctx :: struct {
    Touch this structure if you can read code and understand what you are doing
 */
 Ctx_Raw :: struct {
-    odin_binary: string,
-    working_directory: string,
-    dot_directory: string,
-    deps_directory: string,
     stdin: ^os.File,
     stdout: ^os.File,
     stderr: ^os.File,
@@ -44,44 +41,20 @@ Ctx_Raw :: struct {
 */
 begin :: proc(
     allocator: runtime.Allocator,
-    odin_binary: string = "odin",
-    working_directory: string = ".",
     stdin: ^os.File = os.stdin,
     stdout: ^os.File = os.stdout,
     stderr: ^os.File = os.stderr,
     logger: Maybe(log.Logger) = nil,
-    dot_directory: string = ".ob",
-    deps_directory: string = "deps",
-) -> (Ctx, os.Error) {
+) -> Ctx {
     raw, err1 := new(Ctx_Raw, allocator)
-    err2 := os.set_working_directory(working_directory)
+    if err1 != nil {
+        ob_panic(err1)
+    }
+    _ = os.remove_all(".ob")
+    err2 := os.make_directory(".ob")
     if err2 != nil {
-        return {}, err2
+        ob_panic(err2)
     }
-    working_directory, err3 := os.get_working_directory(allocator)
-    if err3 != nil {
-        return {}, err3
-    }
-    _ = os.remove_all(dot_directory)
-    err4 := os.make_directory(dot_directory)
-    if err4 != nil {
-        return {}, err4
-    }
-    dot_directory_absolute, err5 := os.get_absolute_path(dot_directory, allocator)
-    if err5 != nil {
-        return {}, err5
-    }
-    deps_directory_absolute, err6 := os.join_path(
-        {working_directory, deps_directory},
-        allocator,
-    )
-    if err6 != nil {
-        return {}, err6
-    }
-    raw.odin_binary = odin_binary
-    raw.working_directory = working_directory
-    raw.dot_directory = dot_directory_absolute
-    raw.deps_directory = deps_directory_absolute
     raw.stdin = stdin
     raw.stdout = stdout
     raw.stderr = stderr
@@ -94,11 +67,12 @@ begin :: proc(
         },
         allocator = allocator,
     )
-    return {raw}, nil
+    return {raw}
 }
 
 end :: proc(ctx: Ctx) -> os.Error {
-    return os.remove_all(".ob")
+    // return os.remove_all(".ob")
+    return nil
 }
 
 /*
@@ -119,17 +93,13 @@ clone :: proc(
 @(deferred_out=_block_end)
 block :: proc(
     allocator: runtime.Allocator,
-    odin_binary: string = "odin",
-    working_directory: string = ".",
     stdin: ^os.File = os.stdin,
     stdout: ^os.File = os.stdout,
     stderr: ^os.File = os.stderr,
     logger: Maybe(log.Logger) = nil,
-) -> (Ctx, os.Error) {
+) -> Ctx {
     return begin(
         allocator = allocator,
-        odin_binary = odin_binary,
-        working_directory = working_directory,
         stdin = stdin,
         stdout = stdout,
         stderr = stderr,
@@ -137,6 +107,11 @@ block :: proc(
     )
 }
 
-_block_end :: proc(ctx: Ctx, error: os.Error) {
+_block_end :: proc(ctx: Ctx) {
     end(ctx)
+}
+
+ob_panic :: proc(object: any = nil, loc := #caller_location) -> ! {
+    msg := "ob is powerful but unsafe build scripting tool. Consider to use `os` if you need more safe APIs. Error: %"
+    panic(fmt.aprintfln(msg, object, allocator = runtime.heap_allocator()), loc)
 }

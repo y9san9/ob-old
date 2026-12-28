@@ -6,39 +6,30 @@ import "core:slice"
 import ob "deps:ob"
 
 main :: proc() {
-    ctx := ob.block(context.allocator) or_else unreachable()
+    ctx := ob.block(context.allocator)
 
     if len(os.args) < 2 {
         usage()
         return
     }
 
-    compiler_options: ob.Compiler_Options = {
-        // vet = true,
-        // strict_style = true,
-    }
-
     switch subcommand := os.args[1]; subcommand {
     case "run":
-        ob.compiler_run(ctx, options = {
-            compiler_options = compiler_options,
-            sanitize = .Address
-        })
+        ob.exec(ctx, {"odin run . -collection:deps=deps -sanitize=address"})
     case "build":
-        ob.compiler_build(ctx, options = {
-            compiler_options = compiler_options,
-        })
+        ob.exec(ctx, {"odin build . -collection:deps=deps"})
     case "check":
-        ob.compiler_check(ctx, options = {
-            compiler_options = compiler_options,
-        })
+        ob.exec(ctx, {"odin check . -collection:deps=deps"})
     case "add":
         if len(os.args) < 3 {
             usage()
             return
         }
-        destination := slice.get(os.args, 3) or_else ""
-        ob.deps_clone(ctx, os.args[2], destination)
+        if len(os.args) < 4 {
+            ob.exec(ctx, {"git clone"}, os.args[2], "--depth=1")
+            return
+        }
+        ob.exec(ctx, {"git clone"}, os.args[2], os.args[3], "--depth=1")
     case:
         usage()
     }

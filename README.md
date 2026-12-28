@@ -1,3 +1,5 @@
+TODO: reduce api surface
+
 Odin doesn't provide a package manager for a good reason.
 
 "Not everything needs to be automated, especially hell" - Ginger Bill
